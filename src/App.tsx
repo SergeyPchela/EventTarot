@@ -9,6 +9,7 @@ import { Sparkles, RefreshCw, Info, MessageSquare, Moon, Star, Users, Mic2, Sett
 import ReactMarkdown from 'react-markdown';
 import { TAROT_CARDS, TarotCard } from './cards';
 import { UI_TRANSLATIONS, Language } from './translations';
+import Donate from './Donate';
 
 interface SpreadItem {
   card: TarotCard;
@@ -257,6 +258,7 @@ export default function App() {
                   {t.aiPlaceholder}
                 </div>
               )}
+              {aiAnalysis && aiAnalysis !== t.aiError && <Donate lang={lang} />}
             </div>
           </motion.div>
         )}
