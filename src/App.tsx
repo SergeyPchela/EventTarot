@@ -10,6 +10,7 @@ import ReactMarkdown from 'react-markdown';
 import { TAROT_CARDS, TarotCard } from './cards';
 import { UI_TRANSLATIONS, Language } from './translations';
 import Donate from './Donate';
+import { buildOfflineReading } from './offlineReading';
 
 interface SpreadItem {
   card: TarotCard;
@@ -77,6 +78,7 @@ export default function App() {
       const response = await fetch('/api/interpret', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout?.(35000),
         body: JSON.stringify({
           lang,
           title: eventTitle,
@@ -90,10 +92,10 @@ export default function App() {
       });
       if (!response.ok) throw new Error(`Request failed: ${response.status}`);
       const data = await response.json();
-      setAiAnalysis(data.text || (lang === 'ru' ? "Звезды сегодня туманны..." : "The stars are hazy today..."));
+      setAiAnalysis(data.text || buildOfflineReading(lang, eventTitle, spread));
     } catch (error) {
       console.error("Gemini API Error:", error);
-      setAiAnalysis(t.aiError);
+      setAiAnalysis(buildOfflineReading(lang, eventTitle, spread));
     } finally {
       setIsLoadingAi(false);
     }
