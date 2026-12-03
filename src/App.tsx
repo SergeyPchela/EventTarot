@@ -6,27 +6,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, RefreshCw, Info, MessageSquare, Moon, Star, Users, Mic2, Settings, Wallet, LayoutGrid, X, Languages } from 'lucide-react';
-import { GoogleGenAI } from "@google/genai";
 import ReactMarkdown from 'react-markdown';
 import { TAROT_CARDS, TarotCard } from './cards';
 import { UI_TRANSLATIONS, Language } from './translations';
-
-// Initialize Gemini safely
-const getApiKey = () => {
-  try {
-    // Check for process.env (AI Studio environment)
-    if (typeof process !== 'undefined' && process.env && process.env.GEMINI_API_KEY) {
-      return process.env.GEMINI_API_KEY;
-    }
-  } catch (e) {
-    // Ignore process errors
-  }
-  // Check for import.meta.env (Vite/Vercel environment)
-  return import.meta.env.VITE_GEMINI_API_KEY || "";
-};
-
-const apiKey = getApiKey();
-const genAI = new GoogleGenAI({ apiKey });
 
 interface SpreadItem {
   card: TarotCard;
@@ -91,37 +73,23 @@ export default function App() {
     if (!spread.guests) return;
     setIsLoadingAi(true);
     try {
-      const model = "gemini-3-flash-preview";
-      const displayTitle = eventTitle.trim() || (lang === 'ru' ? "Таинственное событие" : "A Mysterious Event");
-      const displayDate = eventDate.trim() || (lang === 'ru' ? "время скрыто завесой будущего" : "time hidden by the veil of the future");
-      const displayLocation = eventLocation.trim() || (lang === 'ru' ? "место, где пересекаются судьбы" : "a place where destinies cross");
-
-      const prompt = lang === 'ru' 
-        ? `Ты - эксперт "Ивент Таро". Сделай магический расклад для мероприятия "${displayTitle}".
-        Дата: ${displayDate}
-        Место: ${displayLocation}
-        
-        Выпали следующие карты (обрати внимание на перевернутые значения):
-        1. Атмосфера гостей: ${spread.guests?.card.nameRu} ${spread.guests?.isReversed ? '(ПЕРЕВЕРНУТАЯ)' : '(ПРЯМАЯ)'}
-        2. Шоу на сцене: ${spread.show?.card.nameRu} ${spread.show?.isReversed ? '(ПЕРЕВЕРНУТАЯ)' : '(ПРЯМАЯ)'}
-        3. Техника: ${spread.tech?.card.nameRu} ${spread.tech?.isReversed ? '(ПЕРЕВЕРНУТАЯ)' : '(ПРЯМАЯ)'}
-        4. Финансы: ${spread.finance?.card.nameRu} ${spread.finance?.isReversed ? '(ПЕРЕВЕРНУТАЯ)' : '(ПРЯМАЯ)'}
-        
-        Дай краткий, профессиональный и мистический прогноз по каждому пункту. Если детали события (название, дата или место) не указаны или скрыты, интерпретируй это как "Слепой расклад", фокусируясь на общих энергиях и потенциале. Если карта перевернута, интерпретируй её значение как препятствие или скрытую проблему. Используй эмодзи.`
-        : `You are an "Event Tarot" expert. Provide a magical spread for the event "${displayTitle}".
-        Date: ${displayDate}
-        Location: ${displayLocation}
-        
-        The following cards were drawn (note reversed meanings):
-        1. Guest Atmosphere: ${spread.guests?.card.name} ${spread.guests?.isReversed ? '(REVERSED)' : '(UPRIGHT)'}
-        2. Stage Show: ${spread.show?.card.name} ${spread.show?.isReversed ? '(REVERSED)' : '(UPRIGHT)'}
-        3. Tech: ${spread.tech?.card.name} ${spread.tech?.isReversed ? '(REVERSED)' : '(UPRIGHT)'}
-        4. Finance: ${spread.finance?.card.name} ${spread.finance?.isReversed ? '(REVERSED)' : '(UPRIGHT)'}
-        
-        Provide a brief, professional, and mystical forecast for each point. If the event details (title, date, or location) are not specified or hidden, interpret this as a "Blind Reading," focusing on general energies and potential. If a card is reversed, interpret it as an obstacle or hidden problem. Use emojis.`;
-
-      const response = await genAI.models.generateContent({ model, contents: prompt });
-      setAiAnalysis(response.text || (lang === 'ru' ? "Звезды сегодня туманны..." : "The stars are hazy today..."));
+      const response = await fetch('/api/interpret', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lang,
+          title: eventTitle,
+          date: eventDate,
+          location: eventLocation,
+          cards: categories.map(cat => ({
+            name: lang === 'ru' ? spread[cat.id]?.card.nameRu : spread[cat.id]?.card.name,
+            reversed: spread[cat.id]?.isReversed,
+          })),
+        }),
+      });
+      if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+      const data = await response.json();
+      setAiAnalysis(data.text || (lang === 'ru' ? "Звезды сегодня туманны..." : "The stars are hazy today..."));
     } catch (error) {
       console.error("Gemini API Error:", error);
       setAiAnalysis(t.aiError);
